@@ -1,17 +1,16 @@
 package eu.projnull.spelis.client;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.CreativeInventoryActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PickItemFromBlockC2SPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -33,6 +32,8 @@ public class FuzzPickScreen extends Screen {
     private String lastQuery = "";
     public List<Identifier> results;
     public long hoverStart = System.nanoTime();
+    private ItemButton keybindItem;
+    private ItemButton configItem;
 
     public ConfigFactory confScreen = new ConfigFactory(ConfigManager.load());
 
@@ -57,6 +58,18 @@ public class FuzzPickScreen extends Screen {
         inputField.setX(centerX - 150);
         inputField.setY(centerY);
         this.setFocused(inputField);
+
+        keybindItem = new ItemButton(
+                new ItemStack(Items.STONE_BUTTON),
+                10, 10,
+                () -> {} // no click action
+        );
+
+        configItem = new ItemButton(
+                new ItemStack(Items.COMMAND_BLOCK),
+                30, 10,
+                () -> client.setScreen(confScreen.createScreen(this))
+        );
 
         this.addDrawableChild(inputField);
     }
@@ -92,6 +105,9 @@ public class FuzzPickScreen extends Screen {
                 } else {
                     // Still allow fuzzy scoring for stuff like “gras” -> “grass block”
                     score = FuzzySearch.ratio(safeQuery, lowerName);
+                }
+                if (safeQuery.equals(lowerName)) {
+                    score = 101; // should become first
                 }
 
                 return score > 0 ? new AbstractMap.SimpleEntry<>(id, score) : null;
@@ -130,6 +146,22 @@ public class FuzzPickScreen extends Screen {
             lines.add(Text.of(String.format("Max stack: %d", stack.getMaxCount())));
             context.drawTooltip(this.textRenderer, lines, this.width / 2 + 7, (int) (this.height / 2.0 + 20 + 2.5 * textRenderer.fontHeight + 29));
         }
+
+        keybindItem.render(context,mouseX,mouseY,textRenderer);
+        configItem.render(context,mouseX,mouseY,textRenderer);
+
+        if (keybindItem.isMouseOver(mouseX, mouseY)) {
+            context.drawTooltip(textRenderer,
+                    List.of(Text.of("Enter: Give Item"), Text.of("Shift+Enter: Give Stack"), Text.of("Tab: Next Item"), Text.of("Shift+Tab: Previous Item"), Text.of("Home: First Item"), Text.of("End: Last Item")),
+                    mouseX, mouseY
+            );
+        }
+        if (configItem.isMouseOver(mouseX, mouseY)) {
+            context.drawTooltip(textRenderer,
+                    Text.of("Open Config Screen"),
+                    mouseX, mouseY
+            );
+        }
     }
 
 
@@ -156,7 +188,6 @@ public class FuzzPickScreen extends Screen {
             }
         }
     }
-
 
     @Override
     public boolean keyPressed(KeyInput input) {
@@ -190,6 +221,11 @@ public class FuzzPickScreen extends Screen {
         if (this.inputField.keyPressed(input)) return true;
 
         return super.keyPressed(input);
+    }
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (configItem.mouseClicked(click.x(),click.y(),click.button())) return true;
+        return super.mouseClicked(click,doubled);
     }
 
     @Override
